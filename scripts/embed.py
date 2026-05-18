@@ -61,12 +61,10 @@ def embed_note(
         except Exception:
             pass
 
-    coll.add(
-        ids=[note_id],
-        embeddings=[vector],
-        documents=[body],
-        metadatas=[metadata or {}],
-    )
+    add_kwargs = dict(ids=[note_id], embeddings=[vector], documents=[body])
+    if metadata:
+        add_kwargs["metadatas"] = [metadata]
+    coll.add(**add_kwargs)
     return True
 
 
