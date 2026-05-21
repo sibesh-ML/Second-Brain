@@ -1,6 +1,7 @@
 """Embed a note into ChromaDB using a local sentence-transformers model.
 
 Idempotent: skips work if the note ID is already present in the collection.
+Collection uses cosine distance so similarity scores are meaningful.
 """
 from __future__ import annotations
 
@@ -33,7 +34,18 @@ def get_collection():
     if _client is None:
         VECTOR_DIR.mkdir(parents=True, exist_ok=True)
         _client = chromadb.PersistentClient(path=str(VECTOR_DIR))
-    return _client.get_or_create_collection(name=COLLECTION_NAME)
+    return _client.get_or_create_collection(
+        name=COLLECTION_NAME,
+        metadata={"hnsw:space": "cosine"},
+    )
+
+
+def strip_frontmatter(text: str) -> str:
+    if text.startswith("---"):
+        parts = text.split("---", 2)
+        if len(parts) >= 3:
+            return parts[2].strip()
+    return text
 
 
 def is_embedded(note_id: str) -> bool:
@@ -49,6 +61,7 @@ def embed_note(
     force: bool = False,
 ) -> bool:
     """Embed a note. Returns True if embedded, False if skipped (already present)."""
+    body = strip_frontmatter(body)
     if not force and is_embedded(note_id):
         return False
 
