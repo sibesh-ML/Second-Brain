@@ -15,7 +15,7 @@ secondbrain/
 │       ├── ask.md
 │       ├── audit.md
 │       └── synthesize.md
-├── inbox/                   # Drop new content here (.url, .pdf, .txt files)
+├── inbox/                   # Drop new content here (.url, .pdf, .txt, or .md from Aggregator)
 ├── notes/                   # Processed markdown files (source of truth)
 ├── data/
 │   ├── index.db             # SQLite metadata + FTS index
@@ -55,7 +55,7 @@ Every note in `notes/` is a markdown file with YAML frontmatter:
 id: 2026-05-18-gold-cycle-thesis
 title: Long-term gold price cycle thesis
 source:
-  type: original      # one of: original, url, pdf, text, audio
+  type: original      # one of: original, url, pdf, text, audio, aggregator_promotion
   url: null
   ingested_at: 2026-05-18T10:30:00
 type: note            # one of: note, synthesis, finding, audit
@@ -72,6 +72,44 @@ revision_history:
 ```
 
 Filenames follow `YYYY-MM-DD-slug.md`.
+
+### Promoted notes from Aggregator (sibling project)
+
+The LLM Aggregator project writes markdown files directly into `inbox/` with pre-populated frontmatter. These items have `source.type: aggregator_promotion` and carry an additional `aggregator_ref` block that is an audit trail back to the originating conversations. The contract:
+
+```yaml
+---
+title: <synthesized title>
+source:
+  type: aggregator_promotion
+  url: null
+  ingested_at: null              # /ingest fills this in
+aggregator_ref:                  # preserve verbatim — audit trail
+  promotion_id: <Aggregator promotions.id>
+  source_type: cluster | topic | conversation
+  source_id: <Aggregator source ID>
+  promoted_at: <ISO timestamp>
+  provider_breakdown:
+    chatgpt: <count>
+    claude: <count>
+    gemini: <count>
+  conversation_ids: [<list>]
+type: synthesis
+domain: <one of seed domains>
+tags: [<list>]
+key_concepts: [<list>]
+---
+```
+
+When `/ingest` sees `source.type: aggregator_promotion`:
+1. **Respect existing frontmatter** — title, domain, tags, key_concepts, `aggregator_ref`. Do not regenerate them. Override `domain` only if it falls outside the seed taxonomy.
+2. **Preserve `aggregator_ref` verbatim** — never edit or strip it.
+3. **Fill in `source.ingested_at`** with the current ISO timestamp.
+4. **Default `type` to `synthesis`** (promoted notes are derived artifacts, not raw captures).
+5. **Index normally** — SQLite, FTS, ChromaDB.
+6. **Commit message** should indicate the note(s) came from Aggregator (e.g. `Ingest: 1 promoted note from Aggregator (<title>)`).
+
+Second Brain never reads Aggregator's internal state or calls Aggregator's scripts — the inbox file is the entire contract. See `SECOND_BRAIN_BRIEFING.md` for the full integration context.
 
 ## Seed domains (top-level)
 
