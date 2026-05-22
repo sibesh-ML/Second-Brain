@@ -3,6 +3,7 @@ import Sidebar from "./components/Sidebar.jsx";
 import NoteList from "./components/NoteList.jsx";
 import NoteDetail from "./components/NoteDetail.jsx";
 import SearchResults from "./components/SearchResults.jsx";
+import FindingsList from "./components/FindingsList.jsx";
 
 export default function App() {
   const [domains, setDomains] = useState([]);
@@ -18,6 +19,11 @@ export default function App() {
   const [activeSearch, setActiveSearch] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
+
+  // Findings state
+  const [showFindings, setShowFindings] = useState(false);
+  const [findings, setFindings] = useState([]);
+  const [findingsLoading, setFindingsLoading] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -81,7 +87,22 @@ export default function App() {
   const handleFilterChange = (f) => {
     setFilter(f);
     setSelectedId(null);
+    setShowFindings(false);
     clearSearch();
+  };
+
+  const openFindings = () => {
+    setShowFindings(true);
+    setSelectedId(null);
+    clearSearch();
+    setFindingsLoading(true);
+    fetch("/api/findings")
+      .then((r) => r.json())
+      .then((data) => {
+        setFindings(data.findings || []);
+        setFindingsLoading(false);
+      })
+      .catch(() => setFindingsLoading(false));
   };
 
   return (
@@ -91,6 +112,8 @@ export default function App() {
         tags={tags}
         filter={filter}
         onFilter={handleFilterChange}
+        showFindings={showFindings}
+        onFindings={openFindings}
       />
       <main className="main">
         <div className="search-bar">
@@ -123,6 +146,15 @@ export default function App() {
             onSelect={setSelectedId}
             onClear={clearSearch}
           />
+        ) : showFindings ? (
+          <div className="findings-view">
+            <h2 className="section-title">Findings <span className="count-badge">{findings.length}</span></h2>
+            <FindingsList
+              findings={findings}
+              loading={findingsLoading}
+              onSelectNote={(id) => { setShowFindings(false); setSelectedId(id); }}
+            />
+          </div>
         ) : (
           <NoteList
             notes={notes}

@@ -1,13 +1,20 @@
-export default function Sidebar({ domains, tags, filter, onFilter }) {
+export default function Sidebar({ domains, tags, filter, onFilter, showFindings, onFindings }) {
   return (
     <aside className="sidebar">
       <h1 className="brand">Second Brain</h1>
 
       <button
-        className={`filter-clear ${!filter.domain && !filter.tag ? "active" : ""}`}
+        className={`filter-clear ${!filter.domain && !filter.tag && !showFindings ? "active" : ""}`}
         onClick={() => onFilter({ domain: null, tag: null })}
       >
         All notes
+      </button>
+
+      <button
+        className={`filter-clear findings-nav ${showFindings ? "active" : ""}`}
+        onClick={onFindings}
+      >
+        Findings
       </button>
 
       <section>
@@ -16,7 +23,7 @@ export default function Sidebar({ domains, tags, filter, onFilter }) {
           {domains.map((d) => (
             <li key={d.name}>
               <button
-                className={filter.domain === d.name ? "active" : ""}
+                className={filter.domain === d.name && !showFindings ? "active" : ""}
                 onClick={() => onFilter({ domain: d.name, tag: null })}
               >
                 <span>{d.name}</span>
@@ -34,7 +41,7 @@ export default function Sidebar({ domains, tags, filter, onFilter }) {
           {tags.map((t) => (
             <li key={t.name}>
               <button
-                className={filter.tag === t.name ? "active" : ""}
+                className={filter.tag === t.name && !showFindings ? "active" : ""}
                 onClick={() => onFilter({ domain: null, tag: t.name })}
               >
                 <span>{t.name}</span>

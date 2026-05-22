@@ -197,6 +197,44 @@ def search_notes(
     return {"query": q, "count": len(hits), "results": hits}
 
 
+@app.get("/api/findings")
+def list_findings(
+    status: Optional[str] = Query(None, pattern="^(open|resolved)$"),
+    kind: Optional[str] = Query(None),
+):
+    conn = _conn()
+    try:
+        sql = "SELECT * FROM findings"
+        params: list = []
+        where: list[str] = []
+        if status:
+            where.append("status = ?")
+            params.append(status)
+        if kind:
+            where.append("kind = ?")
+            params.append(kind)
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY created_at DESC"
+        rows = conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+    return {
+        "count": len(rows),
+        "findings": [
+            {
+                "id": r["id"],
+                "kind": r["kind"],
+                "content": r["content"],
+                "related_notes": json.loads(r["related_notes_json"]),
+                "status": r["status"],
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ],
+    }
+
+
 @app.get("/api/notes/{note_id}/relationships")
 def get_relationships(note_id: str):
     conn = _conn()
