@@ -197,6 +197,39 @@ def search_notes(
     return {"query": q, "count": len(hits), "results": hits}
 
 
+@app.get("/api/notes/{note_id}/relationships")
+def get_relationships(note_id: str):
+    conn = _conn()
+    try:
+        rows = conn.execute(
+            """SELECT r.id, r.note_b, r.type, r.description, r.created_at,
+                      n.title AS note_b_title, n.domain AS note_b_domain
+               FROM relationships r
+               JOIN notes n ON n.id = r.note_b
+               WHERE r.note_a = ?
+               ORDER BY r.id""",
+            (note_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+    return {
+        "note_id": note_id,
+        "count": len(rows),
+        "relationships": [
+            {
+                "id": r["id"],
+                "note_b": r["note_b"],
+                "note_b_title": r["note_b_title"],
+                "note_b_domain": r["note_b_domain"],
+                "type": r["type"],
+                "description": r["description"],
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ],
+    }
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "db_exists": DB_PATH.exists(), "notes_dir": str(NOTES_DIR)}

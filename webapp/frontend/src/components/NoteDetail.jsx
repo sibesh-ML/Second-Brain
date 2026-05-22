@@ -1,19 +1,28 @@
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
-export default function NoteDetail({ id, onBack }) {
+export default function NoteDetail({ id, onBack, onSelect }) {
   const [note, setNote] = useState(null);
+  const [relationships, setRelationships] = useState([]);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     setNote(null);
+    setRelationships([]);
     setError(null);
-    fetch(`/api/notes/${encodeURIComponent(id)}`)
-      .then((r) => {
+    Promise.all([
+      fetch(`/api/notes/${encodeURIComponent(id)}`).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
+      }),
+      fetch(`/api/notes/${encodeURIComponent(id)}/relationships`).then((r) =>
+        r.ok ? r.json() : { relationships: [] }
+      ),
+    ])
+      .then(([noteData, relData]) => {
+        setNote(noteData);
+        setRelationships(relData.relationships || []);
       })
-      .then(setNote)
       .catch((e) => setError(String(e)));
   }, [id]);
 
@@ -57,6 +66,29 @@ export default function NoteDetail({ id, onBack }) {
       <div className="markdown-body">
         <ReactMarkdown>{note.body}</ReactMarkdown>
       </div>
+
+      {relationships.length > 0 && (
+        <section className="related-notes">
+          <h3>Related notes</h3>
+          <ul className="related-list">
+            {relationships.map((r) => (
+              <li key={r.id} className="related-item">
+                <button
+                  className="related-link"
+                  onClick={() => onSelect && onSelect(r.note_b)}
+                >
+                  {r.note_b_title}
+                </button>
+                <span className="related-meta">
+                  <span className="domain-pill small">{r.note_b_domain}</span>
+                  <span className="rel-type">{r.type.replace("_", " ")}</span>
+                  <span className="muted">· {r.description}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </article>
   );
 }

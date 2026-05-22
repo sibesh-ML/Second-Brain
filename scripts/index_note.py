@@ -67,6 +67,10 @@ def index_note(md_path: Path, force: bool = False) -> str:
     from embed import embed_note
     embed_note(note_id, body, force=force)
 
+    # Detect relationships against all other embedded notes
+    from detect_relationships import detect_relationships
+    detect_relationships(note_id)
+
     return note_id
 
 

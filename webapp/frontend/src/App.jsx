@@ -113,6 +113,7 @@ export default function App() {
           <NoteDetail
             id={selectedId}
             onBack={() => setSelectedId(null)}
+            onSelect={setSelectedId}
           />
         ) : activeSearch ? (
           <SearchResults
