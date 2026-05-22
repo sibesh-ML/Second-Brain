@@ -27,10 +27,11 @@ class SearchHit(TypedDict):
 
 def semantic_search(query: str, k: int) -> List[SearchHit]:
     coll = get_collection()
-    if coll.count() == 0:
+    count = coll.count()
+    if count == 0:
         return []
     vector = get_model().encode(query, normalize_embeddings=True).tolist()
-    res = coll.query(query_embeddings=[vector], n_results=k)
+    res = coll.query(query_embeddings=[vector], n_results=min(k, count))
     hits: List[SearchHit] = []
     ids = (res.get("ids") or [[]])[0]
     distances = (res.get("distances") or [[]])[0]

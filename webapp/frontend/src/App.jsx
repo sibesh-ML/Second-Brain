@@ -55,7 +55,13 @@ export default function App() {
     setSelectedId(null);
     setSearchLoading(true);
     fetch(`/api/search?q=${encodeURIComponent(q.trim())}&k=20`)
-      .then((r) => r.json())
+      .then(async (r) => {
+        const text = await r.text();
+        let data;
+        try { data = JSON.parse(text); } catch { throw new Error(text.slice(0, 200)); }
+        if (!r.ok) throw new Error(data.detail || `HTTP ${r.status}`);
+        return data;
+      })
       .then((data) => {
         setSearchResults(data.results || []);
         setSearchLoading(false);

@@ -22,7 +22,7 @@ DB_PATH = ROOT / "data" / "index.db"
 
 
 def index_note(md_path: Path, force: bool = False) -> str:
-    md_path = Path(md_path)
+    md_path = Path(md_path).resolve()
     if not md_path.exists():
         raise FileNotFoundError(md_path)
 
@@ -43,7 +43,7 @@ def index_note(md_path: Path, force: bool = False) -> str:
     created_at = source.get("ingested_at") or now
     filepath = str(md_path.relative_to(ROOT))
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, detect_types=0)
     try:
         conn.execute("""
             INSERT OR REPLACE INTO notes

@@ -34,10 +34,21 @@ def get_collection():
     if _client is None:
         VECTOR_DIR.mkdir(parents=True, exist_ok=True)
         _client = chromadb.PersistentClient(path=str(VECTOR_DIR))
-    return _client.get_or_create_collection(
-        name=COLLECTION_NAME,
-        metadata={"hnsw:space": "cosine"},
-    )
+    try:
+        return _client.get_or_create_collection(
+            name=COLLECTION_NAME,
+            metadata={"hnsw:space": "cosine"},
+        )
+    except Exception:
+        # Collection exists with incompatible metadata — delete and recreate
+        try:
+            _client.delete_collection(COLLECTION_NAME)
+        except Exception:
+            pass
+        return _client.create_collection(
+            name=COLLECTION_NAME,
+            metadata={"hnsw:space": "cosine"},
+        )
 
 
 def strip_frontmatter(text: str) -> str:

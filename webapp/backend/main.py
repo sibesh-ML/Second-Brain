@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Optional
 
 import frontmatter
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 # Allow scripts/ to be imported
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scripts"))
@@ -23,6 +24,12 @@ NOTES_DIR = ROOT / "notes"
 DB_PATH = ROOT / "data" / "index.db"
 
 app = FastAPI(title="Second Brain API", version="0.1.0")
+
+
+@app.exception_handler(Exception)
+async def generic_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(status_code=500, content={"detail": str(exc), "type": type(exc).__name__})
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -154,9 +161,14 @@ def search_notes(
         elif mode == "fts":
             hits = fts_search(q, k, DB_PATH)
         else:
-            hits = hybrid_search(q, k, DB_PATH)
+            try:
+                hits = hybrid_search(q, k, DB_PATH)
+            except Exception as sem_err:
+                # Semantic search failed — fall back to FTS only
+                hits = fts_search(q, k, DB_PATH)
+                hits = [dict(h, _warning=f"semantic unavailable: {sem_err}") for h in hits]
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}")
 
     # Enrich hits with domain + tags from SQLite
     if hits:
@@ -165,7 +177,7 @@ def search_notes(
             ids = [h["id"] for h in hits]
             placeholders = ",".join("?" * len(ids))
             rows = conn.execute(
-                f"SELECT id, domain, tags_json, created_at FROM notes WHERE id IN ({placeholders})", ids
+                f"SELECT id, title, domain, tags_json, created_at FROM notes WHERE id IN ({placeholders})", ids
             ).fetchall()
             meta_map = {r["id"]: r for r in rows}
         finally:
