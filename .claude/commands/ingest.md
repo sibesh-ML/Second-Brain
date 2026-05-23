@@ -19,7 +19,7 @@ List every file in `inbox/` matching `*.url`, `*.pdf`, `*.txt`, `*.md`. Skip `in
 
 **Two routing paths based on extension:**
 - `.url`, `.pdf`, `.txt` → **standard ingest path** (Step 2 below)
-- `.md` → **Aggregator promotion path** (Step 2-ALT below)
+- `.md` → **promotion path** (Step 2-ALT below) — handles both Aggregator and Curator promotions
 
 ### 2. Standard ingest path (`.url`, `.pdf`, `.txt`)
 
@@ -81,28 +81,28 @@ This single command handles SQLite insert, FTS update, and embedding in one shot
 
 Tell the user to move the inbox file to `inbox/archive/`.
 
-### 2-ALT. Aggregator promotion path (`.md` files)
+### 2-ALT. Promotion path (`.md` files — Aggregator and Curator)
 
 **2-ALT-a. Read and validate**
 
 Read the file's YAML frontmatter. Verify:
-- `source.type == "aggregator_promotion"` — if missing, log failure and skip.
-- `aggregator_ref` block is present — if missing, log warning but continue.
+- `source.type` is in the allowed promotion allowlist: `{"aggregator_promotion", "curator_promotion"}` — if the value is missing or not in this set, log failure and skip. Do not accept unknown `*_promotion` values.
+- The matching `*_ref` block is present (`aggregator_ref` for `aggregator_promotion`, `curator_ref` for `curator_promotion`) — if missing, log warning but continue.
 - `title`, `domain`, `tags`, `key_concepts` are all present.
 
 If `domain` is not in the seed list, override to `misc`.
 
 **2-ALT-b. Determine the note ID**
 
-Use frontmatter `id` if present. Otherwise build `YYYY-MM-DD-slug` from today + title slug. Append `-2`, `-3` on collision.
+Use frontmatter `id` if present. Otherwise build `YYYY-MM-DD-slug` from today + title slug (strip any `aggregator-` or `curator-` inbox prefix from the slug). Append `-2`, `-3` on collision.
 
 **2-ALT-c. Write the note to `notes/{id}.md`**
 
-- Preserve all frontmatter (especially `aggregator_ref` verbatim).
+- Preserve all frontmatter, especially the `*_ref` block verbatim (`aggregator_ref` or `curator_ref`).
 - Set `source.ingested_at` to current ISO timestamp.
 - Default `type` to `synthesis` if absent.
 - Ensure `id` field is present.
-- Add `revision_history` entry: `- YYYY-MM-DD: promoted from aggregator`.
+- Add `revision_history` entry using the producer name: `- YYYY-MM-DD: promoted from aggregator` or `- YYYY-MM-DD: promoted from curator`.
 - Copy body verbatim.
 
 **2-ALT-d. Index into SQLite + ChromaDB**
@@ -132,9 +132,12 @@ git add notes/ inbox/ data/index.db
 git commit -m "Ingest: {N} notes ({titles or domains})"
 ```
 
-For Aggregator promotions:
+For promotions, name the producer(s):
 ```bash
 git commit -m "Ingest: {N} promoted notes from Aggregator ({titles})"
+git commit -m "Ingest: {N} promoted notes from Curator ({titles})"
+# Mixed batch:
+git commit -m "Ingest: {N} promoted notes (Aggregator: {X}, Curator: {Y})"
 ```
 
 ## Failure handling

@@ -55,7 +55,7 @@ Every note in `notes/` is a markdown file with YAML frontmatter:
 id: 2026-05-18-gold-cycle-thesis
 title: Long-term gold price cycle thesis
 source:
-  type: original      # one of: original, url, pdf, text, audio, aggregator_promotion
+  type: original      # one of: original, url, pdf, text, audio, aggregator_promotion, curator_promotion
   url: null
   ingested_at: 2026-05-18T10:30:00
 type: note            # one of: note, synthesis, finding, audit
@@ -73,9 +73,14 @@ revision_history:
 
 Filenames follow `YYYY-MM-DD-slug.md`.
 
-### Promoted notes from Aggregator (sibling project)
+### Promoted notes from sibling projects
 
-The LLM Aggregator project writes markdown files directly into `inbox/` with pre-populated frontmatter. These items have `source.type: aggregator_promotion` and carry an additional `aggregator_ref` block that is an audit trail back to the originating conversations. The contract:
+Two sibling projects write markdown files directly into `inbox/` with pre-populated frontmatter. Both use the same promotion path in `/ingest`.
+
+**Allowed `source.type` values for promotions:** `aggregator_promotion`, `curator_promotion`
+**Do not** accept any other `*_promotion` value without an explicit decision — new producers must be added to this allowlist.
+
+#### Aggregator promotions (`source.type: aggregator_promotion`)
 
 ```yaml
 ---
@@ -101,15 +106,41 @@ key_concepts: [<list>]
 ---
 ```
 
-When `/ingest` sees `source.type: aggregator_promotion`:
-1. **Respect existing frontmatter** — title, domain, tags, key_concepts, `aggregator_ref`. Do not regenerate them. Override `domain` only if it falls outside the seed taxonomy.
-2. **Preserve `aggregator_ref` verbatim** — never edit or strip it.
+#### Curator promotions (`source.type: curator_promotion`)
+
+Written by Personal Curator's `/promote-reaction` when the user reacts strongly to a recommended item. Filename in inbox: `<YYYY-MM-DD>-curator-<slug>.md`.
+
+```yaml
+---
+title: <synthesized title>
+source:
+  type: curator_promotion
+  url: <original item URL if applicable>
+  ingested_at: null              # /ingest fills this in
+curator_ref:                     # preserve verbatim — audit trail
+  promotion_id: <Curator promotions.id>
+  item_id: <Curator item ID>
+  reaction_id: <Curator reaction ID>
+  promoted_at: <ISO timestamp>
+  original_source: <e.g., "Stratechery", "3Blue1Brown">
+  original_url: <original URL>
+type: synthesis
+domain: <one of seed domains>
+tags: [<list>]
+key_concepts: [<list>]
+---
+```
+
+#### `/ingest` behaviour for all promotion types
+
+1. **Respect existing frontmatter** — title, domain, tags, key_concepts, and the producer's `*_ref` block. Do not regenerate them. Override `domain` only if it falls outside the seed taxonomy.
+2. **Preserve the `*_ref` block verbatim** (`aggregator_ref` or `curator_ref`) — never edit or strip it.
 3. **Fill in `source.ingested_at`** with the current ISO timestamp.
 4. **Default `type` to `synthesis`** (promoted notes are derived artifacts, not raw captures).
 5. **Index normally** — SQLite, FTS, ChromaDB.
-6. **Commit message** should indicate the note(s) came from Aggregator (e.g. `Ingest: 1 promoted note from Aggregator (<title>)`).
+6. **Commit message** should name the producer: `Ingest: N promoted notes from Aggregator (...)` or `Ingest: N promoted notes from Curator (...)`. For mixed batches: `Ingest: N promoted notes (Aggregator: X, Curator: Y)`.
 
-Second Brain never reads Aggregator's internal state or calls Aggregator's scripts — the inbox file is the entire contract. See `SECOND_BRAIN_BRIEFING.md` for the full integration context.
+Second Brain never reads any sibling project's internal state or calls their scripts — the inbox file is the entire contract. See `SECOND_BRAIN_BRIEFING.md` and `PersonalCurator_SecondBrain_Briefing.md` for integration context.
 
 ## Seed domains (top-level)
 
